@@ -80,6 +80,9 @@ strata_resample <- function(data, strata_group, number_tows){
       dplyr::reframe(STRATUM = as.numeric(names(strata_group[igroup])), # Assign new stratum area to new STRATUM definition
                      STRATUM_AREA = sum(STRATUM_AREA)) # Sum area across strata in the group
     
+    #!!! Need different area calculation for hague line options - use equal earth projection, probably easier to pre-calculate subset of area E/W of hague line
+    #!!! We must have calculated area of super strata definitions and relabeled survey tows for these alternatives
+    
     # Subset and relabel tows for strata group to resample
     group_data <- survey_data %>% 
       filter(STRATUM %in% strata_group[igroup][[1]]) %>% # Pick strata group data
@@ -88,9 +91,6 @@ strata_resample <- function(data, strata_group, number_tows){
              STRATUM_AREA = new_stratum_area$STRATUM_AREA) %>% # Re-assign STRATUM name and STRATUM_AREA to match new custom group
       # group_by(PURPOSE_CODE, YEAR, SEASON, STRATUM) %>%
       add_count(PURPOSE_CODE, YEAR, SEASON, STRATUM, name="NTOW")
-      
-    # ### !!! EML adding a call to not resample if the number of available tows is equal to or less than number_tows
-    # ### !!! EML paused for now, but if pick up again - split off the cases where real tows < number_tows and don't do any resampling, then regroup
     
     
     # If number_tows == "max", no resampling occurs (all data used) but STRATUM and STRATUM_AREA are relabeled with specified strata_group definitions
@@ -103,15 +103,15 @@ strata_resample <- function(data, strata_group, number_tows){
       {
         group_resample <- group_data %>% 
           group_by(PURPOSE_CODE, YEAR, SEASON, oldSTRATUM) %>% 
-          sample_n(size = 1, replace = FALSE) %>%
+          sample_n(size = 1, replace = TRUE) %>%
           group_by(PURPOSE_CODE, YEAR, SEASON) %>%
-          sample_n(size = number_tows, replace=FALSE) %>%
+          sample_n(size = number_tows, replace=TRUE) %>%
           rbind(group_resample, .) # Append to resampled data   
       } else {
       
       group_resample <- group_data %>% 
         group_by(PURPOSE_CODE, YEAR, SEASON, oldSTRATUM) %>% 
-        sample_n(size = 1, replace = FALSE) %>%
+        sample_n(size = 1, replace = TRUE) %>%
         rbind(group_resample, .) # Append to resampled data
       
       # Next resample remaining tows across entire group if number_tows > length(strata_group[igroup][[1]])
@@ -129,7 +129,7 @@ strata_resample <- function(data, strata_group, number_tows){
           filter(!(rownumber %in% group_resample$rownumber)) %>% # Remove rows that have already been resampled
           filter(NTOW > number_tows) %>%
           group_by(PURPOSE_CODE, YEAR, SEASON, STRATUM) %>% # Pull remaining samples from new STRATUM group definition
-          sample_n(size = number_tows - length(strata_group[igroup][[1]]), replace = FALSE) %>%
+          sample_n(size = number_tows - length(strata_group[igroup][[1]]), replace = TRUE) %>%
           rbind(group_resample, .) # Append to resampled data
         }
         }
@@ -152,7 +152,7 @@ strata_resample <- function(data, strata_group, number_tows){
   # 
   #   resampled_rows <- single_strata %>%
   #     #filter(group == "YEAR" & sub_group == "SEASON") %>% # !!! This appears to do nothing since group and sub_group do not vary across rows
-  #     sample_n(size = number_tows, replace = FALSE) # !!! This works because single_strata is grouped by PURPOSE_CODE, YEAR, SEASON, and STRATUM
+  #     sample_n(size = number_tows, replace = TRUE) # !!! This works because single_strata is grouped by PURPOSE_CODE, YEAR, SEASON, and STRATUM
     
   
   #!!! add additional step so full data frame returned with resampled data included, rather than returning only resampled data and requiring this external step
@@ -183,7 +183,7 @@ strata_resample <- function(data, strata_group, number_tows){
 # random_tows_WT_CAL <- NULL #setting up storage
 #   
 #   random_tows_WT_CAL <- filter(group == "YEAR" & sub_group == "SEASON") %>%
-#     sample_n(single_strata$CATCH_WT_CAL, size = 2, replace = FALSE, prob = NULL) %>% 
+#     sample_n(single_strata$CATCH_WT_CAL, size = 2, replace = TRUE, prob = NULL) %>% 
 #     rbind(random_tows_WT_CAL, .)
 # 
 # 
