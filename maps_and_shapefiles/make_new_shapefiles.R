@@ -107,3 +107,59 @@ ggplot() +
   coord_sf(xlim = c(-71, -65.5), ylim = c(40,44))
 ggsave(filename = here::here("maps_and_shapefiles", paste0("GB_within_depth_option.png")), width = 7)
 
+#### Calculate area of new strata for hague line option #####
+# Query official strata area
+library(ROracle)
+library(keyring)
+connection <- ROracle::dbConnect(drv = dbDriver("Oracle"), username = key_get("user_oracle_prod"), password = key_get("pw_oracle_prod"), dbname = key_get("dbname_prod"))
+strata_areas <- dbGetQuery(connection, "select STRATUM, STRATUM_AREA from SVDBS.SVMSTRATA")
+ROracle::dbDisconnect(connection)
+
+strata_areas <- strata_areas %>% filter(STRATUM %in% c("01210", "01220")) %>%
+  dplyr::reframe(STRATUM = "2122", STRATUM_AREA = sum(STRATUM_AREA)) %>%
+  bind_rows(strata_areas, .)
+strata_areas <- strata_areas %>% filter(STRATUM %in% c("01170", "01180")) %>%
+  dplyr::reframe(STRATUM = "1718", STRATUM_AREA = sum(STRATUM_AREA)) %>%
+  bind_rows(strata_areas, .)
+strata_areas <- strata_areas %>% filter(STRATUM %in% c("01140", "01150")) %>%
+  dplyr::reframe(STRATUM = "1415", STRATUM_AREA = sum(STRATUM_AREA)) %>%
+  bind_rows(strata_areas, .)
+
+# Calculate proportion of new areas in E vs. W using shape file
+NE_area <- NE %>% as.data.frame() %>% mutate(STRATA = 1) %>% st_as_sf(., crs = "NAD83") %>% # arbitrary label for strata needed for area calculation
+  st_transform(., 8857) %>% # Equal earth projection for area calculations
+  survdat::get_area(areaPolygon = ., areaDescription="STRATA") %>% mutate(STRATUM = "2122", STRATUM_Portion = "East")
+NW_area <- NW %>% as.data.frame() %>% mutate(STRATA = 1) %>% st_as_sf(., crs = "NAD83") %>% # arbitrary label for strata needed for area calculation
+  st_transform(., 8857) %>% # Equal earth projection for area calculations
+  survdat::get_area(areaPolygon = ., areaDescription="STRATA") %>% mutate(STRATUM = "2122", STRATUM_Portion = "West")
+SE_area <- SE %>% as.data.frame() %>% mutate(STRATA = 1) %>% st_as_sf(., crs = "NAD83") %>% # arbitrary label for strata needed for area calculation
+  st_transform(., 8857) %>% # Equal earth projection for area calculations
+  survdat::get_area(areaPolygon = ., areaDescription="STRATA") %>% mutate(STRATUM = "1718", STRATUM_Portion = "East")
+SW_area <- SW %>% as.data.frame() %>% mutate(STRATA = 1) %>% st_as_sf(., crs = "NAD83") %>% # arbitrary label for strata needed for area calculation
+  st_transform(., 8857) %>% # Equal earth projection for area calculations
+  survdat::get_area(areaPolygon = ., areaDescription="STRATA") %>% mutate(STRATUM = "1718", STRATUM_Portion = "West")
+SSW_area <- SSW %>% as.data.frame() %>% mutate(STRATA = 1) %>% st_as_sf(., crs = "NAD83") %>% # arbitrary label for strata needed for area calculation
+  st_transform(., 8857) %>% # Equal earth projection for area calculations
+  survdat::get_area(areaPolygon = ., areaDescription="STRATA") %>% mutate(STRATUM = "1415")
+area_16E <- strata_16E %>% as.data.frame() %>% mutate(STRATA = 1) %>% st_as_sf(., crs = "NAD83") %>% # arbitrary label for strata needed for area calculation
+  st_transform(., 8857) %>% # Equal earth projection for area calculations
+  survdat::get_area(areaPolygon = ., areaDescription="STRATA") %>% mutate(STRATUM = "01160", STRATUM_Portion = "East")
+area_16W <- strata_16W %>% as.data.frame() %>% mutate(STRATA = 1) %>% st_as_sf(., crs = "NAD83") %>% # arbitrary label for strata needed for area calculation
+  st_transform(., 8857) %>% # Equal earth projection for area calculations
+  survdat::get_area(areaPolygon = ., areaDescription="STRATA") %>% mutate(STRATUM = "01160", STRATUM_Portion = "West")
+
+areas_2122 <- rbind(NE_area, NW_area) %>% units::drop_units() %>% mutate(tot_area = sum(Area), prop_area = Area/tot_area) %>% 
+  left_join(., strata_areas) %>% dplyr::reframe(STRATUM = paste(STRATUM, STRATUM_Portion, sep="_"), STRATUM_AREA = prop_area*STRATUM_AREA)
+areas_1718 <- rbind(SE_area, SW_area) %>% units::drop_units() %>% mutate(tot_area = sum(Area), prop_area = Area/tot_area) %>% 
+  left_join(., strata_areas) %>% dplyr::reframe(STRATUM = paste(STRATUM, STRATUM_Portion, sep="_"), STRATUM_AREA = prop_area*STRATUM_AREA)
+areas_16 <- rbind(area_16E, area_16W) %>% units::drop_units() %>% mutate(tot_area = sum(Area), prop_area = Area/tot_area) %>% 
+  left_join(., strata_areas) %>% dplyr::reframe(STRATUM = paste(STRATUM, STRATUM_Portion, sep="_"), STRATUM_AREA = prop_area*STRATUM_AREA)
+
+strata_areas <- bind_rows(filter(areas_2122, STRATUM == "2122_East"), filter(areas_1718, STRATUM == "1718_East")) %>% 
+  dplyr::reframe(STRATUM = "17182122E", STRATUM_AREA = sum(STRATUM_AREA)) %>% bind_rows(strata_areas, .)
+strata_areas <- bind_rows(filter(areas_1718, STRATUM == "1718_West"), filter(strata_areas, STRATUM %in% c("01140", "01150"))) %>%
+  dplyr::reframe(STRATUM = "14151718W", STRATUM_AREA = sum(STRATUM_AREA)) %>% bind_rows(strata_areas, .)
+strata_areas <- areas_2122 %>% filter(STRATUM == "2122_West") %>% bind_rows(strata_areas, .)
+strata_areas <- bind_rows(strata_areas, areas_16)
+
+write.csv(strata_areas, file = here::here("data/strata_areas.csv"))
