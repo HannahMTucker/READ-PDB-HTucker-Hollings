@@ -1,17 +1,15 @@
 Project Title : Determining the effects of altered survey design on relative abundance indices for groundfish
 
-heat_map_function.R : file that contains the sampling effort map, but in function form.
-make_new_shapefiles.R : Script to generate new shapefiles for super strata.
-calc_index_nosample: Script to calculate index with specified strata groups without resampling
-one_strata_resample.R : function for resampling weight and catch number within one strata. code that creates the function "strata_resample" to do this
-final_resample_process.R : The script that runs the resampling loop for both alternatives and both species (needs function in one_strata_resample.R to work)
-Plot_results.R : Script to plot index and strata-specific mean results.
-final_plotting_output.Rmd : markdown file that has all the up-to-date plots and all the different versions of them
-planB_assessment.R : the beginning of a script that would allow to implementation into stock assessment
+| File | Description |
+| ---- | ----------- |
+| archive | Draft and example files developed during 2025 analysis |
+| data | Survey data and processing scripts |
+| explorations | Exploratory analysis used to develop simulation code |
+| maps_and_shapefiles | Shapefiles and map scripts |
+| R | Functions for simulation and result processing |
+| final_resample_process.R | The script that runs the resampling loop for both alternatives and both species (needs function in one_strata_resample.R to work) |
+| Plot_results.R | Script to plot 2025 index and strata-specific mean results. |
 
-calc_original_index.R: HMT practice script to calculate index based on original design.
-calc_survey_area.R : HMT practice file where I originally made the sampling effort map. 
-significance_testing.r : HMT practice file to start significance tests
 
 Information needed from google drive to run all the plots:
 In the "DATA" folder
